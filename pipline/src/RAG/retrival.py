@@ -11,6 +11,9 @@ from pydantic import BaseModel, Field
 from dotenv import load_dotenv
 from typing import Generator
 from pprint import pprint
+from langchain_google_genai import ChatGoogleGenerativeAI
+
+
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 VECTOR_PATH = os.path.abspath(os.path.join(BASE_DIR, "../../vector_store"))
@@ -19,8 +22,10 @@ ENV_FILE_PATH = os.path.abspath(os.path.join(BASE_DIR, "../../.env"))
 load_dotenv(dotenv_path=ENV_FILE_PATH)
 
 GROQ_KEY = os.getenv("GROQ_API_KEY")
-
+GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
+    
 os.environ["GROQ_API_KEY"] = GROQ_KEY
+os.environ["GOOGLE_API_KEY"] = GOOGLE_API_KEY
 
 class ChromaService:
     def __init__(self):
@@ -62,9 +67,9 @@ class CodeAnalysisResult(BaseModel):
 
 parser = JsonOutputParser(pydantic_object=CodeAnalysisResult)
 
-llm = ChatGroq(
-    model_name="llama-3.3-70b-versatile",
-    temperature=0.2 
+llm = ChatGoogleGenerativeAI(
+    model="gemini-3.5-flash",
+    temperature=0.2,
 )
 
 prompt = ChatPromptTemplate.from_messages([
