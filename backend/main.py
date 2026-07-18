@@ -173,7 +173,7 @@ async def stream_from_chatbox(payload: QueryPayload, current_user: User = Depend
             try:
                 for token in stream_query_pipeline(payload.message, collection_name):
                     full_response_text += token
-                    yield f"data: {json.dumps({'token': token})}"
+                    yield f"data: {json.dumps({'token': token})}\n\n"
                     await asyncio.sleep(0.01)  # Important for the end of streaming event
 
                 with Session(engine) as session:
