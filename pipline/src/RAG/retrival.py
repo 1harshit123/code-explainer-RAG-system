@@ -98,7 +98,7 @@ def stream_query_pipeline(user_query: str, collection_name: str):
 
     print(f"Route decision: needs_codebase_context={route.need_of_codebase_context} | {route.reasoning}")
 
-    if not route.needs_codebase_context:
+    if not route.need_of_codebase_context:
         direct_prompt = ChatPromptTemplate.from_messages([
             ("system", "You are a helpful coding assistant. Answer directly and conversationally."),
             ("human", "{user_query}")
