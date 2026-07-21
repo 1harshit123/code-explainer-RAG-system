@@ -134,7 +134,7 @@ function App() {
 
   return (
     <>
-      <div className="min-h-screen bg-neutral-950 text-neutral-100 flex flex-col font-sans antialiased selection:bg-neutral-800 selection:text-white">
+      <div className="h-screen bg-neutral-950 text-neutral-100 flex flex-col overflow-hidden font-sans antialiased selection:bg-neutral-800 selection:text-white">
 
         <header className="border-b border-neutral-800/60 bg-neutral-900/40 backdrop-blur-md px-6 py-3 flex items-center justify-between sticky top-0 z-50">
           <div className="flex items-center space-x-3">
@@ -183,13 +183,14 @@ function App() {
           </section>
 
           {/* Central Workspace Canvas Area */}
-          <section className="col-span-12 lg:col-span-9 bg-neutral-900/20 flex flex-col items-center justify-center p-6 relative">
+          <section className="col-span-12 lg:col-span-9 bg-neutral-900/20 flex flex-col items-center justify-start pt-10 pb-0 relative h-full min-h-0 overflow-hidden">
 
             {/* Background decorative glowing matrix grid */}
             <div className="absolute inset-0 bg-[linear-gradient(to_right,#1f1f1f_1px,transparent_1px),linear-gradient(to_bottom,#1f1f1f_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_50%,#000_70%,transparent_100%)] opacity-20 pointer-events-none" />
 
             {/* Central Target Input Group */}
-            <div className="w-full max-w-2xl space-y-6 relative z-10 px-4">
+            <div className={`w-full max-w-4xl relative z-10 px-4 flex flex-col min-h-0 ${viewState === 'chat' ? 'h-full' : 'space-y-6'}`}>
+              {viewState == 'idle' && (<>
               <div className="text-center space-y-2">
                 <h2 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">Analyze Code Architecture</h2>
                 <p className="text-sm text-neutral-400 max-w-md mx-auto">
@@ -197,7 +198,7 @@ function App() {
                 </p>
               </div>
 
-              {viewState == 'idle' && (<><form onSubmit={handleInsert} className="relative group">
+              <form onSubmit={handleInsert} className="relative group">
                 <div className="absolute -inset-0.5 bg-gradient-to-r from-neutral-800 to-neutral-700 rounded-xl blur opacity-30 group-focus-within:opacity-60 transition duration-300" />
                 <div className="relative flex items-center bg-neutral-900 border border-neutral-800 rounded-xl p-2 shadow-2xl shadow-black/80">
                   <input
