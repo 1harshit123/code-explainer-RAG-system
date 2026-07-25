@@ -132,10 +132,10 @@ def stream_query_pipeline(user_query: str, collection_name: str):
 
     distances = raw_results["distances"][0]
 
-    max_distance = max(distances)
-    max_index = distances.index(max_distance)
+    min_distance = min(distances)
+    # max_index = distances.index(max_distance)
 
-    if max_distance > 0.7:
+    if min_distance > 0.7:
         yield "I couldn't find code in this repo closely related to that question. Try rephrasing or being more specific."
         return
 

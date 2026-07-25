@@ -170,10 +170,10 @@ function App() {
               </div>
 
               <div className="border border-neutral-800/80 rounded-lg p-4 bg-neutral-900/20 space-y-3">
-                <span className="text-xs font-mono uppercase text-neutral-500 tracking-wider block">Local State Specs</span>
-                <div className="flex justify-between text-xs"><span className="text-neutral-400">Database Context</span><span className="font-mono text-neutral-300">ChromaDB (HNSW)</span></div>
-                <div className="flex justify-between text-xs"><span className="text-neutral-400">Distance Space</span><span className="font-mono text-neutral-300">Cosine Closeness</span></div>
-                <div className="flex justify-between text-xs"><span className="text-neutral-400">Active Framework</span><span className="font-mono text-neutral-300">LangGraph Agent Loop</span></div>
+                <span className="text-xs font-mono uppercase text-neutral-500 tracking-wider block">Features and Limitations</span>
+                <div className="flex justify-between text-xs"><span className="text-neutral-400">Query Guidlines</span><span className="font-mono text-neutral-300">Be specific about the function or tool</span></div>
+                <div className="flex justify-between text-xs"><span className="text-neutral-400">Matching criteria</span><span className="font-mono text-neutral-300">Cosine Closeness</span></div>
+                <div className="flex justify-between text-xs"><span className="text-neutral-400">Acceptable languages</span><span className="font-mono text-neutral-300">Python(currently)</span></div>
               </div>
             </div>
 
