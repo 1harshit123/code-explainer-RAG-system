@@ -5,7 +5,7 @@ from chromadb.utils import embedding_functions
 from langchain_core.tools import tool
 from langchain_groq import ChatGroq
 from langchain.agents import create_agent
-from langchain_core.prompts import ChatPromptTemplate, prompt
+from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import JsonOutputParser, PydanticOutputParser
 from pydantic import BaseModel, Field
 from dotenv import load_dotenv
@@ -66,9 +66,12 @@ class QueryRouteModel(BaseModel):
     reasoning: str = Field(description="reasoning behind the decision of wheather this query needs the access of codebase or not")
 
 class CodeAnalysisResult(BaseModel):
-    code_snippets: list[str] = Field(description="List of code snippets relevant to the user query")
-    metadatas: list[dict] = Field(description="List of metadata associated with the code snippets")
-    distances: list[float] = Field(description="List of distances associated with the code snippets")
+    # code_snippets: list[str] = Field(description="List of code snippets relevant to the user query")
+    # metadatas: list[dict] = Field(description="List of metadata associated with the code snippets")
+    # distances: list[float] = Field(description="List of distances associated with the code snippets")
+    summary: str = Field(description="Summary of relevant modules")
+    primary_function: str = Field(description="Main execution entry function")
+    dependencies: list[str] = Field(description="Module dependencies/calls")
 
 
 llm = ChatGoogleGenerativeAI(
@@ -84,6 +87,15 @@ router_prompt = ChatPromptTemplate.from_messages([
 Say True if the query asks about specific functions, files, logic, bugs, or implementation details in the codebase.
 Say False if it's a greeting, general programming/conceptual question, or a question about how this assistant works."""),
     ("human", "{query}")
+])
+
+analysis_prompt = ChatPromptTemplate.from_messages([
+    ("system", """Analyze the following code snippets, metadata, and distances retrieved from a codebase search for the user's query.
+Code snippets: {code_snippets}
+Metadata: {metadatas}
+Distances: {distances}
+Return a summary of relevant modules, the primary/entry function, and the module dependencies."""),
+    ("human", "{input}")
 ])
 
 
@@ -130,11 +142,10 @@ def stream_query_pipeline(user_query: str, collection_name: str):
     try:
         structured_llm = llm.with_structured_output(CodeAnalysisResult)
         structured_analysis = structured_llm.invoke(
-            prompt.format_messages(
+            analysis_prompt.format_messages(
                 code_snippets=json.dumps(raw_results['documents'][0], indent=2, ensure_ascii=False),
                 metadatas=json.dumps(raw_results['metadatas'][0], indent=2, ensure_ascii=False),
                 distances=json.dumps(raw_results['distances'][0], indent=2),
-                format_instructions=parser.get_format_instructions(),
                 input=user_query,
             )
         )
