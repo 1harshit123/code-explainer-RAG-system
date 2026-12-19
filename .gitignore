@@ -1,0 +1,7 @@
+__pycache__/
+*.py[oc]
+.env
+.venv/
+node_modules/
+pipline/vector_store/
+pipline/notebook/
