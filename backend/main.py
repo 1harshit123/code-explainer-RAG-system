@@ -19,7 +19,11 @@ from typing import Annotated
 from dotenv import load_dotenv
 from auth import router as auth_router
 from auth import get_current_user
-
+import re
+from sqlalchemy.exc import IntegrityError
+from pipline.src.RAG.retrival import stream_query_pipeline, ChromaService
+from pipline.main import processing_repo
+from pipline.src.RAG.retrival import ChromaService
 
 current_file = Path(__file__).resolve()
 
@@ -90,7 +94,9 @@ async def repo_vectorization(payload: ChatPayload, current_user: User = Depends(
         try:
             # processing_repo(repoLink) # Would work on single setup but can create issues when two or more users use it at the same time, 
             collection_slug = f"repo_{hashlib.md5(repoLink.encode()).hexdigest()}"
-            await asyncio.to_thread(processing_repo, repoLink, collection_slug)
+            ok = await asyncio.to_thread(processing_repo, repoLink, collection_slug)
+            if not ok:
+                return {"Status": "Failed", "Reason": "Repository ingestion failed. Check server logs."}
             new_cache = RepositoryCache(repo_link=repoLink, vector_collection_name=collection_slug)
             session.add(new_cache)
             session.commit()
@@ -199,6 +205,37 @@ async def stream_from_chatbox(payload: QueryPayload, current_user: User = Depend
             }
 
         )
+
+
+@app.delete("/api/chat/session/{session_id}/cache")
+async def repository_cache_cleaning(session_id: int, current_user: User = Depends(get_current_user)):
+    with Session(engine) as session:
+        chat_session = session.get(ChatSession, session_id)
+
+        if not chat_session:
+            raise HTTPException(404, "Chat Session not found")
+        if chat_session.user_id != current_user.id:
+            raise HTTPException(403, "Forbidden")
+
+        cache = session.get(RepositoryCache, chat_session.repo_cache_id)
+        if not cache:
+            raise HTTPException(404, "Cache not found in the memory")
+
+        chromaInstance = ChromaService()
+        
+        try:
+            chromaInstance.delete_collection(cache.vector_collection_name)
+        except Exception as e:
+             msg = str(e).lower()
+        if "does not exist" not in msg and "not found" not in msg:
+            print(f"[Chroma delete error]: {e}")
+            raise HTTPException(status_code=500, detail="Failed to delete vector data")
+
+        session.delete(cache)
+        session.commit()
+
+        return {"status":"success"}
+
 
 
 

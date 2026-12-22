@@ -56,19 +56,19 @@ def _build_chunk(node, src_bytes: bytes, filepath: str, parent_class: str | None
     )
 
     return {
-        "id":           f"{filepath}::{name}",
-        "name":         name,
-        "type":         "function" if node.type == "function_definition" else "class",
+        "id": f"{filepath}::{parent_class + '.' if parent_class else ''}{name}::{node.start_byte}",
+        "name": name,
+        "type": "function" if node.type == "function_definition" else "class",
         "parent_class": parent_class,
-        "filepath":     filepath,
-        "start_line":   node.start_point[0] + 1,
-        "end_line":     node.end_point[0] + 1,
-        "signature":    signature,
-        "docstring":    docstring,
-        "decorators":   decorators,
-        "calls":        calls,
-        "source":       raw_source,
-        "embed_text":   embed_text,   # <-- this is what you pass to the embedder
+        "filepath": filepath,
+        "start_line": node.start_point[0] + 1,
+        "end_line": node.end_point[0] + 1,
+        "signature": signature,
+        "docstring": docstring,
+        "decorators": decorators,
+        "calls": calls,
+        "source": raw_source,
+        "embed_text": embed_text,
     }
 
 
@@ -190,6 +190,19 @@ def process_repo(repo_path: str) -> list[dict]:
             all_chunks.extend(chunks)
         except Exception as e:
             print(f"  Skipped {py_file}: {e}")
+
+    chunk_ids = [chunk["id"] for chunk in all_chunks]
+
+    duplicates = [
+        chunk_id
+        for chunk_id in set(chunk_ids)
+        if chunk_ids.count(chunk_id) > 1
+    ]
+
+    if duplicates:
+        raise ValueError(f"Duplicate chunk IDs detected: {duplicates}")
+
+    print(f"Successfully extracted {len(all_chunks)} unique chunks.")
 
     return all_chunks
 

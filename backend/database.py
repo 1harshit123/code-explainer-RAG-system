@@ -1,40 +1,36 @@
 import os
-from datetime import datetime
-from sqlmodel import Field, Relationship, SQLModel, create_engine, Session, text
 from dotenv import load_dotenv
-from model import *
+from sqlmodel import SQLModel, create_engine
+from sqlalchemy.engine import URL
+from model import *  # noqa: F401,F403  (registers the tables)
 
-# Locate and load the root .env file configuration
+# Load the root .env first, then read variables
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 ENV_FILE_PATH = os.path.abspath(os.path.join(BASE_DIR, "../.env"))
+load_dotenv(dotenv_path=ENV_FILE_PATH)
 
+DATABASE_URL = os.getenv("DATABASE_URL")
 
-# Fetch database credentials safely
-DB_USER = os.getenv("DB_USER", "postgres")
-DB_PASSWORD = os.getenv("DB_PASSWORD")
-DB_HOST = os.getenv("DB_HOST", "127.0.0.1")
-DB_PORT = os.getenv("DB_PORT", "5432")
-DB_NAME = os.getenv("DB_NAME", "coderag")
+if DATABASE_URL:
+    # Some hosts give "postgres://", SQLAlchemy needs "postgresql://"
+    DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql://", 1)
+else:
+    DATABASE_URL = URL.create(
+        "postgresql",
+        username=os.getenv("DB_USER", "postgres"),
+        password=os.getenv("DB_PASSWORD"),
+        host=os.getenv("DB_HOST", "127.0.0.1"),
+        port=int(os.getenv("DB_PORT", "5432")),
+        database=os.getenv("DB_NAME", "coderag"),
+    )
 
-print(f"DB user: {DB_USER}\n\n")
-print(f"DB password: {DB_PASSWORD}\n\n")
-print(f"DB host: {DB_HOST}\n\n")
-print(f"DB port: {DB_PORT}\n\n")
-print(f"DB name: {DB_NAME}\n\n")
+engine = create_engine(DATABASE_URL, pool_pre_ping=True)
 
-load_dotenv(dotenv_path=ENV_FILE_PATH, override=True)
-
-# Format the PostgreSQL connection string
-DATABASE_URL = f"postgresql://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
-
-engine = create_engine(DATABASE_URL, echo=True)
 
 def init_db():
-    """Initialising of the tables"""
+    """Create the tables if they don't exist yet."""
     try:
         SQLModel.metadata.create_all(engine)
-        print("Engine is running successfully and created the tables in the database")
+        print("Database tables are ready.")
     except Exception as e:
-        print("Error: In creating in running the engine", {e})
-
-
+        print("Error creating the database tables:", e)

@@ -39,6 +39,9 @@ class ChromaService:
             embedding_function=EMBEDDING_ENGINE,
         )
 
+    def delete_collection(self, name: str):
+        self.client.delete_collection(name=name)
+
 def getting_raw_search_results(query:str, collection_name: str):
     """This function will give the raw vector chunks closest to the query"""
     

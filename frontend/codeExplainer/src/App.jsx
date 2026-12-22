@@ -64,7 +64,7 @@ function App() {
   const handleBackToIndexer = () => {
     try {
       if(sessionID){
-        axios.delete(`http://localhost:8000/api/chat/history/${sessionID}`)
+        axios.get(`http://localhost:8000/api/chat/history/${sessionID}`)
       }
       
     } catch (error) {
@@ -99,37 +99,38 @@ function App() {
     setViewState('loading')
     setIsProcessing(true);
 
-      axios.post("http://localhost:8000/api/repo", { repoLink: repoLink })
-        .then((repoResponse) => {
-          console.log("Repo Ingestion Response:", repoResponse);
-          if (repoResponse.data && repoResponse.data.Status === "Success") {
-            return axios.post("http://localhost:8000/api/chat/session", { repoLink: repoLink });
-          } else {
-            throw new Error("Error in getting success response from ingestion backend");
-          }
-        })
-        .then((sessionResponse) => {
-          console.log("Session Creation Response:", sessionResponse);
-          console.log("Session response data", sessionResponse.data)
-          console.log("Session response data", sessionResponse.data.session_id)
+    axios.post("http://localhost:8000/api/repo", { repoLink: repoLink })
+      .then((repoResponse) => {
+        console.log("Repo Ingestion Response:", repoResponse);
+        if (repoResponse.data && repoResponse.data.Status === "Success") {
+          return axios.post("http://localhost:8000/api/chat/session", { repoLink: repoLink });
+        } else {
+          throw new Error("Error in getting success response from ingestion backend");
+        }
+      })
+      .then((sessionResponse) => {
+        console.log("Session Creation Response:", sessionResponse);
+        console.log("Session response data", sessionResponse.data)
+        console.log("Session response data", sessionResponse.data.session_id)
 
-          if (sessionResponse && sessionResponse.data && sessionResponse.data.session_id) {
-            setSessionID(sessionResponse.data.session_id);
-            setStatusMessage(`Active Session Mountpoint: ID ${sessionResponse.data.session_id}`);
-            setViewState('chat');
-          } else {
-            throw new Error("Failed to register session space within PostgreSQL context.");
-          }
-        })
-        .catch((error) => {
-          console.error("Connection flow failed:", error);
-          setStatusMessage("System core failure. Check terminal traceback.");
-          setViewState('idle');
-        })
-        .finally(() => {
-          setIsProcessing(false);
-        });
+        if (sessionResponse && sessionResponse.data && sessionResponse.data.session_id) {
+          setSessionID(sessionResponse.data.session_id);
+          setStatusMessage(`Active Session Mountpoint: ID ${sessionResponse.data.session_id}`);
+          setViewState('chat');
+        } else {
+          throw new Error("Failed to register session space within PostgreSQL context.");
+        }
+      })
+      .catch((error) => {
+        console.error("Connection flow failed:", error);
+        setStatusMessage("System core failure. Check terminal traceback.");
+        setViewState('idle');
+      })
+      .finally(() => {
+        setIsProcessing(false);
+      });
   };
+
 
 
   return (

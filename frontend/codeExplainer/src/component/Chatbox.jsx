@@ -7,6 +7,7 @@ export default function Chatbox({ sessionId, onBackToIndexer }) {
     
     const [input, setInput] = useState('');
     const [isStreaming, setIsStreaming] = useState(false);
+    const [isClearing, setIsClearing] = useState(false);
 
     const messagesEndRef = useRef(null);
 
@@ -14,6 +15,35 @@ export default function Chatbox({ sessionId, onBackToIndexer }) {
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }, [messages]);
 
+    const clearingRepositoryCache = async () => {
+        const confirmed = window.confirm("This deletes the indexed repo and its chats. Continue?");
+        if (!confirmed) return;
+
+        setIsClearing(true);
+        try {
+            const token = localStorage.getItem("token")
+            const res = await fetch(
+                `http://localhost:8000/api/chat/session/${sessionId}/cache`,
+                {
+                    method: "DELETE",
+                    headers: {
+                        Authorization: `Bearer ${token}`,
+                    },
+                }
+            );
+
+            if (!res.ok) {
+                throw new Error(`Request failed with status ${res.status}`);
+            }
+
+            onBackToIndexer();
+        } catch (err) {
+            console.error("Failed to clear cache:", err);
+            alert("Failed to clear cache. Please try again.");
+        } finally {
+            setIsClearing(false);
+        }
+    };
     const handleQuerySubmit = async (e) => {
         e.preventDefault();
         if (!input.trim() || isStreaming) return;
@@ -106,12 +136,24 @@ export default function Chatbox({ sessionId, onBackToIndexer }) {
                     <h3 className="text-sm font-medium tracking-tight text-neutral-200">Repository Agent Runtime</h3>
                 </div>
                 {/* Fixed back action handler hook point */}
-                <button
-                    onClick={onBackToIndexer}
-                    className="text-[11px] font-mono tracking-wider uppercase bg-neutral-900 text-neutral-400 hover:text-white border border-neutral-800 px-3 py-1.5 rounded-md active:scale-95 transition-all duration-150"
-                >
-                    &lt; Index New Repo
-                </button>
+
+
+                <div className='flex gap-3'>
+                    <button
+                        onClick={clearingRepositoryCache}
+                        className="text-[11px] font-mono tracking-wider uppercase bg-neutral-900 text-neutral-400 hover:text-white border border-neutral-800 px-3 py-1.5 rounded-md active:scale-95 transition-all duration-150"
+                    >
+                        Remove Cache
+                    </button>
+                    <button
+                        onClick={onBackToIndexer}
+                        className="text-[11px] font-mono tracking-wider uppercase bg-neutral-900 text-neutral-400 hover:text-white border border-neutral-800 px-3 py-1.5 rounded-md active:scale-95 transition-all duration-150"
+                    >
+                        &lt; Index New Repo
+                    </button>
+
+                </div>
+                
             </div>
 
             {/* Dynamic Message Feed Display Layout */}

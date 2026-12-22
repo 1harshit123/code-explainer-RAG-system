@@ -13,15 +13,14 @@ from google.oauth2 import id_token
 from google.auth.transport import requests
 import httpx
 
+load_dotenv(override=True)
 
 JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY")
 ALGORITHM = os.getenv("ALGORITHM")
 GOOGLE_CLIENT_ID = os.getenv("CLIENT_ID")
 
-print(f"JWT_secret: {JWT_SECRET_KEY}")
-print(f"ALGORITHM: {ALGORITHM}")
-print(f"GOOGLE_CLIENT_ID: {GOOGLE_CLIENT_ID}")
-load_dotenv(override=True)
+
+
 
 from model import User 
 from database import engine 
