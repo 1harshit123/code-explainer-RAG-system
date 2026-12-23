@@ -178,9 +178,18 @@ async def stream_from_chatbox(payload: QueryPayload, current_user: User = Depend
             full_response_text = ""
             try:
                 for token in stream_query_pipeline(payload.message, collection_name):
-                    full_response_text += token
-                    yield f"data: {json.dumps({'token': token})}\n\n"
-                    await asyncio.sleep(0.01)  # Important for the end of streaming event
+                    if isinstance(token, list):
+                        for item in token:
+                            if isinstance(item, dict) and item.get('type') == "text":
+                                token_str = item.get('text')
+                                full_response_text += token_str
+                                yield f"data: {json.dumps({'token': token_str})}\n\n"
+                        else:
+                            if isinstance(token, str):
+                                full_response_text+=token
+                                yield f"data: {json.dumps({'token': token})}\n\n"   
+                    
+                        await asyncio.sleep(0.01)  # Important for the end of streaming event
 
                 with Session(engine) as session:
                     bot_entry = ChatMessage(
@@ -226,10 +235,11 @@ async def repository_cache_cleaning(session_id: int, current_user: User = Depend
         try:
             chromaInstance.delete_collection(cache.vector_collection_name)
         except Exception as e:
-             msg = str(e).lower()
-        if "does not exist" not in msg and "not found" not in msg:
-            print(f"[Chroma delete error]: {e}")
-            raise HTTPException(status_code=500, detail="Failed to delete vector data")
+            msg = str(e).lower()
+            if "does not exist" not in msg and "not found" not in msg:
+                print(f"[Chroma delete error]: {e}")
+                raise HTTPException(status_code=500, detail="Failed to delete vector data")
+        
 
         session.delete(cache)
         session.commit()

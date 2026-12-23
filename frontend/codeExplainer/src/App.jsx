@@ -82,11 +82,13 @@ function App() {
 
   const handleInsert = async (e) => {
 
+    e.preventDefault();
+
     if (!isAuthenticated) {
-      setShowAuthModal(true);
+      setShowAuthPage(true);
       return;
     }
-    e.preventDefault();
+    
     if (!repoLink.trim()) return;
 
     const githubRegex = /^(https:\/\/github\.com\/|git@github\.com:)[a-zA-Z0-9-_.]+\/[a-zA-Z0-9-_.]+$/;

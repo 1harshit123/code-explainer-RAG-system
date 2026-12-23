@@ -68,6 +68,12 @@ export default function Chatbox({ sessionId, onBackToIndexer }) {
                  },
                 body: JSON.stringify({ session_id: sessionId, message: userPrompt }),
             });
+            if (!response.ok) {
+                const errorData = await response.json().catch(() => ({}));
+                throw new Error(
+                    errorData.detail || `Server returned ${response.status}`
+                );
+            } 
 
             if (!response.body) throw new Error("ReadableStream infrastructure error.");
 
@@ -108,19 +114,36 @@ export default function Chatbox({ sessionId, onBackToIndexer }) {
                                 });
                             } else if (parsed.error) {
                                 console.error("Backend exception pipeline intercept:", parsed.error);
+                                accumulatedTokens += `\n\n${parsed.error}`;
+
+                                setMessages((prev) => {
+                                    const updated = [...prev];
+                                    updated[updated.length - 1] = {
+                                        role: 'bot',
+                                        content: accumulatedTokens,
+                                    };
+                                    return updated;
+                                });
                             }
                         } catch (jsonParseError) {
                             console.error("Failed parsing incoming frame chunk:", jsonPayload, jsonParseError);
+                            
                         }
                     }
                 }
             }
         } catch (error) {
             console.error("Streaming connection error:", error);
-            setMessages((prev) => [
-                ...prev,
-                { role: 'assistant', content: '⚠️ Server stream execution failed or timed out.' }
-            ]);
+            setMessages((prev) => {
+                const updated = [...prev];
+
+                updated[updated.length - 1] = {
+                    role: 'bot',
+                    content: `⚠️ ${error.message || "Server stream execution failed or timed out."}`
+                };
+
+                return updated;
+            });
         } finally {
             setIsStreaming(false);
         }
