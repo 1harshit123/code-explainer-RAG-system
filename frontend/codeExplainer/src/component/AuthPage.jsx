@@ -2,6 +2,8 @@ import axios from 'axios';
 import { useState } from 'react';
 import { useGoogleLogin } from '@react-oauth/google';
 
+const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
+
 const InputField = ({ type, placeholder, value, onChange }) => (
     <div className="relative group w-full">
         <div className="absolute -inset-0.5 bg-gradient-to-r from-neutral-800 to-neutral-700 rounded-xl blur opacity-30 group-focus-within:opacity-60 transition duration-300" />
