@@ -54,7 +54,6 @@ export default function AuthPage({ onLoginSuccess }) {
     }
     const handleOauth = useGoogleLogin({
         onSuccess: async (tokenResponse) => {
-            console.log("Token response", tokenResponse)
             setLoading(true);
             setError(null);
 
@@ -70,7 +69,7 @@ export default function AuthPage({ onLoginSuccess }) {
                 });
 
                 if (!response.ok) {
-                    const errorData = await response.js
+                    const errorData = await response.json()
                 // Send this token to your FastAPI backendon();
                     throw new Error(errorData.detail || 'Backend authentication failed');
                 }
