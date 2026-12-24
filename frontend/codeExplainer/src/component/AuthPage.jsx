@@ -202,7 +202,6 @@ export default function AuthPage({ onLoginSuccess }) {
                 <button
                     type="submit"
                     disabled={loading}
-                    onClick={logging}
                     className="w-full bg-white text-neutral-950 font-medium text-xs tracking-wide uppercase px-6 py-3.5 rounded-xl hover:bg-neutral-200 active:scale-95 disabled:opacity-50 disabled:pointer-events-none transition-all duration-150 mt-2 flex items-center justify-center"
                 >
                     {loading ? (
