@@ -31,13 +31,6 @@ export default function AuthPage({ onLoginSuccess }) {
     const [error, setError] = useState(null);
     const [loading, setLoading] = useState(false);
 
-    const logging = () => {
-        console.log(emailOrUsername)
-        console.log(email)
-        console.log(password)
-        console.log(confirmPassword)
-    }
-
     const toggleView = () => {
         setIsLogin(!isLogin);
         setError(null);

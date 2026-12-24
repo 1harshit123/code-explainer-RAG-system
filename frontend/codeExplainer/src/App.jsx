@@ -5,6 +5,7 @@ import AuthPage from './component/AuthPage';
 import { GoogleOAuthProvider } from '@react-oauth/google';
 import './App.css'
 
+const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 axios.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem('token');
