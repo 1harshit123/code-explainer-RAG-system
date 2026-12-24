@@ -40,7 +40,7 @@ function App() {
       }
 
       try {
-        await axios.get("http://localhost:8000/api/auth/getuser", {
+        await axios.get(`${API_URL}/api/auth/getuser`, {
           headers: {
             Authorization: `Bearer ${token}`,
           },
@@ -64,7 +64,7 @@ function App() {
   const handleBackToIndexer = () => {
     try {
       if(sessionID){
-        axios.get(`http://localhost:8000/api/chat/history/${sessionID}`)
+        axios.get(`${API_URL}/api/chat/history/${sessionID}`)
       }
       
     } catch (error) {
@@ -101,11 +101,11 @@ function App() {
     setViewState('loading')
     setIsProcessing(true);
 
-    axios.post("http://localhost:8000/api/repo", { repoLink: repoLink })
+    axios.post(`${API_URL}/api/repo`, { repoLink: repoLink })
       .then((repoResponse) => {
         console.log("Repo Ingestion Response:", repoResponse);
         if (repoResponse.data && repoResponse.data.Status === "Success") {
-          return axios.post("http://localhost:8000/api/chat/session", { repoLink: repoLink });
+          return axios.post(`${API_URL}/api/chat/session`, { repoLink: repoLink });
         } else {
           throw new Error("Error in getting success response from ingestion backend");
         }

@@ -6,7 +6,7 @@ import json
 GLOBAL_EMBEDDING_ENGINE = embedding_functions.DefaultEmbeddingFunction()
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-VECTOR_PATH = os.path.join(BASE_DIR, "../../vector_store") 
+VECTOR_PATH = os.getenv("CHROMA_PATH") or os.path.abspath(os.path.join(BASE_DIR, "../../vector_store"))
 
 def chunk_embedding( collection_slug: str, chunks: dict, vector_path: str = VECTOR_PATH):
     """Embeds the chunks using chromadb's inbuilt embedding function and saves the vector in vector store"""
@@ -107,7 +107,7 @@ def search_query(collection_slug, query_text: str, vector_path: str, top_k: int 
 if __name__ == "__main__":
     BASE_DIR = os.path.dirname(os.path.abspath(__file__))
     CHUNK_PATH = os.path.join(BASE_DIR, "../../chunks.json")
-    VECTOR_PATH = os.path.join(BASE_DIR, "../../vector_store")    
+    VECTOR_PATH = os.getenv("CHROMA_PATH") or os.path.abspath(os.path.join(BASE_DIR, "../../vector_store"))
 
     client = chromadb.PersistentClient(path=VECTOR_PATH)
     print(f"collection list: {client.list_collections()}")

@@ -1,4 +1,5 @@
 import asyncio
+import shutil
 import sys
 import hashlib
 import os
@@ -25,6 +26,9 @@ from pipline.src.RAG.retrival import stream_query_pipeline, ChromaService
 from pipline.main import processing_repo
 from pipline.src.RAG.retrival import ChromaService
 
+
+GITHUB_RE = re.compile(r"^https://github\.com/[\w.-]+/[\w.-]+$")
+
 current_file = Path(__file__).resolve()
 
 parent_dir = current_file.parent.parent
@@ -37,11 +41,18 @@ if str(parent_dir) not in sys.path:
 from pipline.src.RAG.retrival import stream_query_pipeline
 from pipline.main import processing_repo
 
+def seed_vectors_if_needed():
+    dest = os.getenv("CHROMA_PATH")
+    seed = os.getenv("SEED_VECTORS", "/app/seed_vectors")
+    if dest and os.path.isdir(seed) and not os.path.exists(os.path.join(dest, "chroma.sqlite3")):
+        shutil.copytree(seed, dest, dirs_exist_ok=True)
+        print("Seed vectors copied.")
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    seed_vectors_if_needed()
     init_db()
-    yield 
-
+    yield
 
 
 app = FastAPI(lifespan=lifespan)
@@ -50,8 +61,9 @@ app.include_router(auth_router)
 
 
 origins = [
-    "http://localhost:5173",    # Default Vite local development port
-    "http://127.0.0.1:5173",    # Loopback IP alternative for Vite
+    o.strip()
+    for o in os.getenv("ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",")
+    if o.strip()   # Loopback IP alternative for Vite
 ]
 
 
@@ -75,38 +87,82 @@ class QueryPayload(BaseModel):
 
 
 
-@app.post("/api/repo")
-async def repo_vectorization(payload: ChatPayload, current_user: User = Depends(get_current_user)):
-    print(f"User {current_user.username} is requesting: {payload.repoLink}")
-    repoLink = payload.repoLink.strip()
+def normalize_repo_url(url: str) -> str:
+    """One canonical form per repo: lowercase, no trailing slash, no .git"""
+    url = url.strip().rstrip("/")
+    if url.endswith(".git"):
+        url = url[:-4]
+    if not GITHUB_RE.match(url):
+        raise ValueError("Only https://github.com/<owner>/<repo> URLs are supported.")
+    return url.lower()
 
-    if not repoLink:
-        return {"Status": "Failed", "Reason": "Empty link"}
+
+def collection_has_data(name: str) -> bool:
+    try:
+        return ChromaService().get_collection(name).count() > 0
+    except Exception:
+        return False
+
+
+@app.post("/api/repo")
+async def repo_vectorization(
+    payload: ChatPayload, current_user: User = Depends(get_current_user)
+):
+    try:
+        repoLink = normalize_repo_url(payload.repoLink)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    print(f"User {current_user.username} is requesting: {repoLink}")
+    collection_slug = f"repo_{hashlib.md5(repoLink.encode()).hexdigest()}"
 
     with Session(engine) as session:
         cache_record = session.exec(
             select(RepositoryCache).where(RepositoryCache.repo_link == repoLink)
         ).first()
 
+        # 1. Already cached AND the vectors really exist -> done
         if cache_record:
-            print("Cache Hit! Skipping ingestion.")
-            return {"Status": "Success", "repo": repoLink, "cached": True}
-        try:
-            # processing_repo(repoLink) # Would work on single setup but can create issues when two or more users use it at the same time, 
-            collection_slug = f"repo_{hashlib.md5(repoLink.encode()).hexdigest()}"
-            ok = await asyncio.to_thread(processing_repo, repoLink, collection_slug)
-            if not ok:
-                return {"Status": "Failed", "Reason": "Repository ingestion failed. Check server logs."}
-            new_cache = RepositoryCache(repo_link=repoLink, vector_collection_name=collection_slug)
-            session.add(new_cache)
+            if await asyncio.to_thread(collection_has_data, cache_record.vector_collection_name):
+                print("Cache Hit! Skipping ingestion.")
+                return {"Status": "Success", "repo": repoLink, "cached": True}
+
+            # Postgres says "indexed" but the vectors are gone: repair it
+            print("Stale cache row (no vectors found). Re-indexing.")
+            session.delete(cache_record)
             session.commit()
-            
-            return {"Status": "Success", "repo": repoLink, "cached": False}
-            
+
+        # 2. Vectors already exist (for example the seeded demo repo): just add the cache row
+        if await asyncio.to_thread(collection_has_data, collection_slug):
+            print("Vectors found on disk. Creating the cache row only.")
+            session.add(RepositoryCache(repo_link=repoLink, vector_collection_name=collection_slug))
+            try:
+                session.commit()
+            except IntegrityError:
+                session.rollback()
+            return {"Status": "Success", "repo": repoLink, "cached": True}
+
+        # 3. Otherwise index it
+        try:
+            ok = await asyncio.to_thread(processing_repo, repoLink, collection_slug)
         except Exception as e:
             print(f"[Backend Error]: {e}")
-            return {"Status": "Failed", "Reason": str(e)}
-    
+            raise HTTPException(status_code=500, detail="Indexing failed. Check the backend logs.")
+
+        if not ok or not await asyncio.to_thread(collection_has_data, collection_slug):
+            raise HTTPException(
+                status_code=500,
+                detail="Indexing failed. The repo may have no Python files or could not be cloned.",
+            )
+
+        session.add(RepositoryCache(repo_link=repoLink, vector_collection_name=collection_slug))
+        try:
+            session.commit()
+        except IntegrityError:
+            session.rollback()  # another request cached the same repo first, which is fine
+
+        return {"Status": "Success", "repo": repoLink, "cached": False}
+
 
 @app.post("/api/chat/session") 
 async def storing_chat_session(payload: ChatPayload, current_user: User = Depends(get_current_user)):
@@ -247,7 +303,9 @@ async def repository_cache_cleaning(session_id: int, current_user: User = Depend
         return {"status":"success"}
 
 
-
+@app.get("/health")
+def health():
+    return {"ok":True}
 
 
     

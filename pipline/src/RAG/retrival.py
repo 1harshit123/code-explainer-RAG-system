@@ -18,7 +18,7 @@ import argparse
 
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-VECTOR_PATH = os.path.abspath(os.path.join(BASE_DIR, "../../vector_store"))
+VECTOR_PATH = os.getenv("CHROMA_PATH") or os.path.abspath(os.path.join(BASE_DIR, "../../vector_store"))
 EMBEDDING_ENGINE = embedding_functions.DefaultEmbeddingFunction()
 ENV_FILE_PATH = os.path.abspath(os.path.join(BASE_DIR, "../../.env"))
 load_dotenv(dotenv_path=ENV_FILE_PATH)

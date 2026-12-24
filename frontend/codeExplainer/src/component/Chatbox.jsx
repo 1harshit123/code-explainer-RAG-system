@@ -23,7 +23,7 @@ export default function Chatbox({ sessionId, onBackToIndexer }) {
         try {
             const token = localStorage.getItem("token")
             const res = await fetch(
-                `http://localhost:8000/api/chat/session/${sessionId}/cache`,
+                `${API_URL}/api/chat/session/${sessionId}/cache`,
                 {
                     method: "DELETE",
                     headers: {
@@ -61,7 +61,7 @@ export default function Chatbox({ sessionId, onBackToIndexer }) {
         const jwt = localStorage.getItem("token")
 
         try {
-            const response = await fetch('http://localhost:8000/api/chat/stream', {
+            const response = await fetch(`${API_URL}/api/chat/stream`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json',
                     'Authorization': `Bearer ${jwt}`

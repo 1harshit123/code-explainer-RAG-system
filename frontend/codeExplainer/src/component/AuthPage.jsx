@@ -59,7 +59,7 @@ export default function AuthPage({ onLoginSuccess }) {
             try {
                 const googleAccessToken = tokenResponse.access_token;
                 console.log("Google access token", googleAccessToken)
-                const response = await fetch('http://127.0.0.1:8000/api/auth/google', {
+                const response = await fetch(`${API_URL}/api/auth/google`, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -105,7 +105,7 @@ export default function AuthPage({ onLoginSuccess }) {
 
         try {
             if (isLogin) {
-                const response = await axios.post("http://localhost:8000/api/auth/login", {
+                const response = await axios.post(`${API_URL}/api/auth/login`, {
                     emailOrUsername: emailOrUsername, 
                     password: password,
                 });
@@ -120,7 +120,7 @@ export default function AuthPage({ onLoginSuccess }) {
                     return;
                 }
 
-                const response = await axios.post("http://localhost:8000/api/auth/register", {
+                const response = await axios.post(`${API_URL}/api/auth/register`, {
                     emailOrUsername: emailOrUsername,
                     email: email,
                     password: password,
