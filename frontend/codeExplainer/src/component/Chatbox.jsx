@@ -10,6 +10,7 @@ export default function Chatbox({ sessionId, onBackToIndexer }) {
     
     const [input, setInput] = useState('');
     const [isStreaming, setIsStreaming] = useState(false);
+    const [isLoadingHistory, setIsLoadingHistory] = useState(true);
     const [isClearing, setIsClearing] = useState(false);
 
     const messagesEndRef = useRef(null);
@@ -17,6 +18,77 @@ export default function Chatbox({ sessionId, onBackToIndexer }) {
     useEffect(() => {
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }, [messages]);
+
+    useEffect(() => {
+        let cancelled = false;
+
+        const loadChatHistory = async () => {
+            setIsLoadingHistory(true);
+
+            try {
+                const token = localStorage.getItem("token");
+
+                const response = await fetch(
+                    `${API_URL}/api/chat/history/${sessionId}`,
+                    {
+                        method: "GET",
+                        headers: {
+                            Authorization: `Bearer ${token}`,
+                        },
+                    }
+                );
+
+                const data = await response.json();
+
+                if (!response.ok || data.error) {
+                    throw new Error(
+                        data.detail || data.error || "Failed to load chat history"
+                    );
+                }
+
+                const restoredMessages = (data.all_messages || []).map(
+                    (message) => ({
+                        role: message.sender === "user" ? "user" : "bot",
+                        content: message.content,
+                    })
+                );
+
+                if (!cancelled) {
+                    setMessages([
+                        {
+                            role: "assistant",
+                            content: "Semantic indexing complete. Ask me anything about your repository modules, functions, or control flows.",
+                        },
+                        ...restoredMessages,
+                    ]);
+                }
+
+            } catch (error) {
+                console.error("Chat history loading error:", error);
+
+                if (!cancelled) {
+                    setMessages((previous) => [
+                        ...previous,
+                        {
+                            role: "assistant",
+                            content: `Unable to restore previous messages: ${error.message}`,
+                        },
+                    ]);
+                }
+
+            } finally {
+                if (!cancelled) {
+                    setIsLoadingHistory(false);
+                }
+            }
+        };
+
+        loadChatHistory();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [sessionId]);
 
     const clearingRepositoryCache = async () => {
         const confirmed = window.confirm("This deletes the indexed repo and its chats. Continue?");
@@ -49,7 +121,7 @@ export default function Chatbox({ sessionId, onBackToIndexer }) {
     };
     const handleQuerySubmit = async (e) => {
         e.preventDefault();
-        if (!input.trim() || isStreaming) return;
+        if (!input.trim() || isStreaming || isLoadingHistory) return;
 
         const userPrompt = input.trim();
         setInput('');
@@ -218,13 +290,13 @@ export default function Chatbox({ sessionId, onBackToIndexer }) {
                             type="text"
                             value={input}
                             onChange={(e) => setInput(e.target.value)}
-                            disabled={isStreaming}
+                            disabled={isStreaming || isLoadingHistory}
                             placeholder={isStreaming ? "Awaiting model token sequence packet resolution..." : "Ask questions about structural logic, references, or code vectors..."}
                             className="w-full bg-transparent px-4 py-2.5 text-sm text-neutral-200 placeholder-neutral-500 focus:outline-none disabled:opacity-40"
                         />
                         <button
                             type="submit"
-                            disabled={isStreaming || !input.trim()}
+                            disabled={isStreaming || isLoadingHistory || !input.trim()}
                             className="bg-white text-neutral-950 font-medium text-xs tracking-wide uppercase px-5 py-2.5 rounded-lg hover:bg-neutral-200 active:scale-95 transition-all duration-150 shrink-0 disabled:opacity-20 disabled:pointer-events-none"
                         >
                             {isStreaming ? (

@@ -6,6 +6,11 @@ import { GoogleOAuthProvider } from '@react-oauth/google';
 import './App.css'
 
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
+
+const ACTIVE_SESSION_KEY = "coderag_active_session_id";
+const ACTIVE_REPO_KEY = "coderag_active_repo_link";
+
+
 axios.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem('token');
@@ -46,9 +51,33 @@ function App() {
             Authorization: `Bearer ${token}`,
           },
         });
+
         setIsAuthenticated(true);
+
+        // Restore the active chat session after a page refresh
+        const savedSessionId = localStorage.getItem(ACTIVE_SESSION_KEY);
+        const savedRepoLink = localStorage.getItem(ACTIVE_REPO_KEY);
+
+        if (savedSessionId) {
+          const parsedSessionId = Number(savedSessionId);
+
+          if (Number.isInteger(parsedSessionId) && parsedSessionId > 0) {
+            setSessionID(parsedSessionId);
+            setRepoLink(savedRepoLink || "");
+            setStatusMessage(
+              `Restoring Session: ID ${parsedSessionId}`
+            );
+            setViewState("chat");
+          }
+        }
+
       } catch (error) {
+        console.error("Authentication check failed:", error);
+
         localStorage.removeItem("token");
+        localStorage.removeItem(ACTIVE_SESSION_KEY);
+        localStorage.removeItem(ACTIVE_REPO_KEY);
+
         setIsAuthenticated(false);
       }
     };
@@ -57,24 +86,22 @@ function App() {
   }, []);
 
   const handleLogout = () => {
-    localStorage.removeItem('token');
+    localStorage.removeItem("token");
+    localStorage.removeItem(ACTIVE_SESSION_KEY);
+    localStorage.removeItem(ACTIVE_REPO_KEY);
+
     setIsAuthenticated(false);
-    setViewState('idle');
+    setViewState("idle");
     setSessionID(null);
   };
   const handleBackToIndexer = () => {
-    try {
-      if(sessionID){
-        axios.get(`${API_URL}/api/chat/history/${sessionID}`)
-      }
-      
-    } catch (error) {
-      console.log("Failed to delete the session", error);
-    }
+    localStorage.removeItem(ACTIVE_SESSION_KEY);
+    localStorage.removeItem(ACTIVE_REPO_KEY);
 
     setSessionID(null);
     setRepoLink("");
     setViewState("idle");
+
     setStatusMessage(
       "System ready. Awaiting repository initialization..."
     );
@@ -117,9 +144,15 @@ function App() {
         console.log("Session response data", sessionResponse.data.session_id)
 
         if (sessionResponse && sessionResponse.data && sessionResponse.data.session_id) {
-          setSessionID(sessionResponse.data.session_id);
-          setStatusMessage(`Active Session Mountpoint: ID ${sessionResponse.data.session_id}`);
-          setViewState('chat');
+          const newSessionId = sessionResponse.data.session_id;
+
+          // Save the active session so it survives page refreshes
+          localStorage.setItem(ACTIVE_SESSION_KEY, String(newSessionId));
+          localStorage.setItem(ACTIVE_REPO_KEY, repoLink.trim());
+
+          setSessionID(newSessionId);
+          setStatusMessage(`Active Session Mountpoint: ID ${newSessionId}`);
+          setViewState("chat");
         } else {
           throw new Error("Failed to register session space within PostgreSQL context.");
         }
