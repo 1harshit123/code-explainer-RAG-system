@@ -7,9 +7,10 @@ import './App.css'
 
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
-const ACTIVE_SESSION_KEY = "coderag_active_session_id";
-const ACTIVE_REPO_KEY = "coderag_active_repo_link";
-
+const getSessionKeys = (userId) => ({
+  session: `coderag_active_session_id_${userId}`,
+  repo: `coderag_active_repo_link_${userId}`,
+});
 
 axios.interceptors.request.use(
   (config) => {
@@ -34,69 +35,116 @@ function App() {
   const [sessionID, setSessionID] = useState(null);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [showAuthPage, setShowAuthPage] = useState(false);
+  const [userId, setUserId] = useState(null);
 
+  const authenticateAndRestore = async () => {
+    const token = localStorage.getItem("token");
 
-  useEffect(() => {
-    const checkAuth = async () => {
-      const token = localStorage.getItem("token");
+    if (!token) {
+      setIsAuthenticated(false);
+      setUserId(null);
+      return;
+    }
 
-      if (!token) {
-        setIsAuthenticated(false);
-        return;
-      }
-
-      try {
-        await axios.get(`${API_URL}/api/auth/getuser`, {
+    try {
+      const response = await axios.get(
+        `${API_URL}/api/auth/getuser`,
+        {
           headers: {
             Authorization: `Bearer ${token}`,
           },
-        });
-
-        setIsAuthenticated(true);
-
-        // Restore the active chat session after a page refresh
-        const savedSessionId = localStorage.getItem(ACTIVE_SESSION_KEY);
-        const savedRepoLink = localStorage.getItem(ACTIVE_REPO_KEY);
-
-        if (savedSessionId) {
-          const parsedSessionId = Number(savedSessionId);
-
-          if (Number.isInteger(parsedSessionId) && parsedSessionId > 0) {
-            setSessionID(parsedSessionId);
-            setRepoLink(savedRepoLink || "");
-            setStatusMessage(
-              `Restoring Session: ID ${parsedSessionId}`
-            );
-            setViewState("chat");
-          }
         }
+      );
 
-      } catch (error) {
-        console.error("Authentication check failed:", error);
+      console.log("Authenticated user response:", response.data);
 
-        localStorage.removeItem("token");
-        localStorage.removeItem(ACTIVE_SESSION_KEY);
-        localStorage.removeItem(ACTIVE_REPO_KEY);
+      // Support either a direct user object or a nested user object
+      const user = response.data?.user ?? response.data;
 
-        setIsAuthenticated(false);
+      const authenticatedUserId =
+        user?.id ??
+        user?.user_id ??
+        response.data?.user_id;
+
+      if (authenticatedUserId == null) {
+        throw new Error(
+          "User ID is missing from the authentication response."
+        );
       }
-    };
 
-    checkAuth();
+      const currentUserId = String(authenticatedUserId);
+
+      setUserId(currentUserId);
+      setIsAuthenticated(true);
+
+      // Restore only this user's session
+      const keys = getSessionKeys(currentUserId);
+
+      const savedSessionId = localStorage.getItem(keys.session);
+      const savedRepoLink = localStorage.getItem(keys.repo);
+
+      if (savedSessionId) {
+        const parsedSessionId = Number(savedSessionId);
+
+        if (
+          Number.isInteger(parsedSessionId) &&
+          parsedSessionId > 0
+        ) {
+          setSessionID(parsedSessionId);
+          setRepoLink(savedRepoLink || "");
+
+          setStatusMessage(
+            `Restoring Session: ID ${parsedSessionId}`
+          );
+
+          setViewState("chat");
+        } else {
+          localStorage.removeItem(keys.session);
+          localStorage.removeItem(keys.repo);
+
+          setSessionID(null);
+          setRepoLink("");
+          setViewState("idle");
+        }
+      } else {
+        setSessionID(null);
+        setRepoLink("");
+        setViewState("idle");
+      }
+
+    } catch (error) {
+      console.error("Authentication check failed:", error);
+
+      localStorage.removeItem("token");
+
+      setIsAuthenticated(false);
+      setUserId(null);
+      setSessionID(null);
+      setViewState("idle");
+    }
+  };
+
+  useEffect(() => {
+    authenticateAndRestore();
   }, []);
 
   const handleLogout = () => {
+    // Keep this user's saved session so they can restore it next time.
     localStorage.removeItem("token");
-    localStorage.removeItem(ACTIVE_SESSION_KEY);
-    localStorage.removeItem(ACTIVE_REPO_KEY);
 
     setIsAuthenticated(false);
+    setUserId(null);
     setViewState("idle");
     setSessionID(null);
+    setRepoLink("");
   };
   const handleBackToIndexer = () => {
-    localStorage.removeItem(ACTIVE_SESSION_KEY);
-    localStorage.removeItem(ACTIVE_REPO_KEY);
+    if (userId) {
+      const keys = getSessionKeys(userId);
+
+      localStorage.removeItem(keys.session);
+      localStorage.removeItem(keys.repo);
+    }
 
     setSessionID(null);
     setRepoLink("");
@@ -112,7 +160,7 @@ function App() {
 
     e.preventDefault();
 
-    if (!isAuthenticated) {
+    if (!isAuthenticated || !userId) {
       setShowAuthPage(true);
       return;
     }
@@ -147,8 +195,10 @@ function App() {
           const newSessionId = sessionResponse.data.session_id;
 
           // Save the active session so it survives page refreshes
-          localStorage.setItem(ACTIVE_SESSION_KEY, String(newSessionId));
-          localStorage.setItem(ACTIVE_REPO_KEY, repoLink.trim());
+          const keys = getSessionKeys(userId);
+
+          localStorage.setItem(keys.session, String(newSessionId));
+          localStorage.setItem(keys.repo, repoLink.trim());
 
           setSessionID(newSessionId);
           setStatusMessage(`Active Session Mountpoint: ID ${newSessionId}`);
@@ -309,9 +359,9 @@ function App() {
                     }`}
                 >
                   <AuthPage
-                    onLoginSuccess={() => {
-                      setIsAuthenticated(true);
+                    onLoginSuccess={async () => {
                       setShowAuthPage(false);
+                      await authenticateAndRestore();
                     }}
                     onClose={() => setShowAuthPage(false)}
                   />
