@@ -1,0 +1,43 @@
+{
+    "$schema": "./node_modules/wrangler/config-schema.json",
+    "name": "coderag-api",
+    "main": "src/index.js",
+    "compatibility_date": "2026-12-26",
+    "observability": {
+        "enabled": true
+    },
+    "vars": {
+        "ALLOWED_ORIGINS": "https://repo-reader.harshitkumar100436.workers.dev",
+        "ALGORITHM": "HS256",
+        "CLIENT_ID": "876238119499-k1rip7m8jsggqotc2o2fo3b85si384e7.apps.googleusercontent.com",
+        "PORT": "8000",
+        "CHROMA_PATH": "/tmp/vector_store",
+        "SEED_VECTORS": "/app/seed_vectors"
+    },
+    "containers": [
+        {
+            "class_name": "CodeRAGBackend",
+            "scheduling_policy": "durable_object",
+            "images": {
+                "base": {
+                    "dockerfile": "../Dockerfile",
+                    "build_context": ".."
+                }
+            }
+        }
+    ],
+    "durable_objects": {
+        "bindings": [
+            {
+                "name": "BACKEND",
+                "class_name": "CodeRAGBackend"
+            }
+        ]
+    },
+    "exports": {
+        "CodeRAGBackend": {
+            "type": "durable-object",
+            "storage": "sqlite"
+        }
+    }
+}
