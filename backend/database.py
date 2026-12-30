@@ -6,8 +6,11 @@ from model import *  # noqa: F401,F403  (registers the tables)
 
 # Load the root .env first, then read variables
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-ENV_FILE_PATH = os.path.abspath(os.path.join(BASE_DIR, "../.env"))
-load_dotenv(dotenv_path=ENV_FILE_PATH)
+
+ENV_FILE_PATH = os.path.abspath(
+    os.path.join(BASE_DIR, "../pipline/.env")
+)
+load_dotenv(dotenv_path=ENV_FILE_PATH, override=True)
 
 DATABASE_URL = os.getenv("DATABASE_URL")
 
@@ -34,3 +37,6 @@ def init_db():
         print("Database tables are ready.")
     except Exception as e:
         print("Error creating the database tables:", e)
+
+if __name__ == "__main__":
+    init_db()

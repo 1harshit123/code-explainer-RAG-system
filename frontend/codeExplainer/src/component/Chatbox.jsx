@@ -1,4 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 const API_URL = (
     import.meta.env.VITE_API_URL || "http://localhost:8000"
 ).replace(/\/$/, "");
@@ -268,7 +270,16 @@ export default function Chatbox({ sessionId, onBackToIndexer }) {
                             {msg.role === 'user' ? 'Context Query' : 'System Agent'}
                         </span>
                         <p className="text-sm leading-relaxed font-sans font-light whitespace-pre-wrap">
-                            {msg.content}
+
+                            {msg.role === 'user'?(
+                                <p className='whitespace-pre-wrap'>{msg.content}</p>
+                                ):(
+                                    <div className='markdown-content'>
+                                        <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                                                {msg.content || ""}
+                                        </ReactMarkdown>
+                                    </div>
+                                )}
                             {/* Render active typing blinking cursor indicator box ONLY for current streaming response element blocks */}
                             {isStreaming && idx === messages.length - 1 && (
                                 <span className="inline-block w-1.5 h-4 ml-0.5 bg-neutral-400 animate-pulse align-middle"></span>

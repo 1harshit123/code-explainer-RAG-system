@@ -1,117 +1,257 @@
-from chromadb.utils import embedding_functions
 import os
+from collections import Counter
+from typing import Any
+
 import chromadb
-import json
+from chromadb.utils import embedding_functions
+
+
+# ---------------------------------------------------------
+# 1. Embedding configuration
+# ---------------------------------------------------------
 
 GLOBAL_EMBEDDING_ENGINE = embedding_functions.DefaultEmbeddingFunction()
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-VECTOR_PATH = os.getenv("CHROMA_PATH") or os.path.abspath(os.path.join(BASE_DIR, "../../vector_store"))
 
-def chunk_embedding( collection_slug: str, chunks: dict, vector_path: str = VECTOR_PATH):
-    """Embeds the chunks using chromadb's inbuilt embedding function and saves the vector in vector store"""
-    print("------ Printing the length of chunks received for the chunk_embedding function-------")
-    print(f"Length of chunks: {len(chunks)}")
+VECTOR_PATH = os.getenv("CHROMA_PATH") or os.path.abspath(
+    os.path.join(BASE_DIR, "../../vector_store")
+)
+
+UPSERT_BATCH_SIZE = 256
+
+
+# ---------------------------------------------------------
+# 2. Metadata helpers
+# ---------------------------------------------------------
+
+def _to_string(value: Any, default: str = "") -> str:
+    """Convert a value into a Chroma-compatible string."""
+
+    if value is None:
+        return default
+
+    return str(value)
+
+
+def _to_string_list(value: Any) -> str:
+    """Convert lists such as decorators and calls into strings."""
+
+    if value is None:
+        return ""
+
+    if isinstance(value, (list, tuple, set)):
+        return ", ".join(str(item) for item in value)
+
+    return str(value)
+
+
+def _build_metadata(chunk: dict) -> dict:
+    """
+    Build searchable metadata for a code chunk.
+    """
+
+    filepath = _to_string(
+        chunk.get("filepath"),
+        "unknown"
+    )
+
+    return {
+        "doc_type": "code_symbol",
+        "language": _to_string(chunk.get("language"), "python"),
+        "name": _to_string(chunk.get("name"), "unknown"),
+        "type": _to_string(chunk.get("type"), "unknown"),
+        "parent_class": _to_string(chunk.get("parent_class"), "None"),
+        "parent_scope": _to_string(chunk.get("parent_scope"), "None"),
+
+        # Store both complete path and filename.
+        "filepath": filepath,
+        "filename": os.path.basename(filepath),
+
+        "start_line": int(chunk.get("start_line", 0)),
+        "end_line": int(chunk.get("end_line", 0)),
+        "signature": _to_string(chunk.get("signature")),
+        "docstring": _to_string(chunk.get("docstring")),
+        "decorators": _to_string_list(chunk.get("decorators")),
+        "calls": _to_string_list(chunk.get("calls")),
+    }
+
+
+# ---------------------------------------------------------
+# 3. Main embedding function
+# ---------------------------------------------------------
+
+def chunk_embedding(
+    collection_slug: str,
+    chunks: list[dict],
+    vector_path: str = VECTOR_PATH,
+):
+    """
+    Embed and store repository code chunks in ChromaDB.
+
+    - Supports all languages through a common chunk schema.
+    - Preserves useful metadata.
+    - Inserts new records and updates existing records.
+    - Processes records in batches.
+    """
+
+    print("\n========== CHUNK EMBEDDING ==========")
+    print(f"Collection: {collection_slug}")
+    print(f"Received chunks: {len(chunks)}")
 
     if not chunks:
-        print(f"Could not found Chunks")
-        
-        return
-    
-    if not os.path.exists(vector_path):
-        print(f"Vector store path not found: {vector_path}")
-        print("Creating the vector_store directory: \n")
-        os.makedirs(vector_path, exist_ok=True)
+        print("[Embedding] No chunks received.")
+        return None
+
+    if not collection_slug or not collection_slug.strip():
+        raise ValueError("Collection name cannot be empty.")
+
+    os.makedirs(vector_path, exist_ok=True)
 
     client = chromadb.PersistentClient(path=vector_path)
-    
-    # 4. Grab Chroma's default internal embedding function (all-MiniLM-L6-v2)
-    default_ef = embedding_functions.DefaultEmbeddingFunction()
 
     collection = client.get_or_create_collection(
         name=collection_slug,
-        embedding_function=default_ef,
-        metadata={"hnsw:space": "cosine"} # Using cosine similarity for code matching
+        embedding_function=GLOBAL_EMBEDDING_ENGINE,
+        metadata={"hnsw:space": "cosine"},
     )
 
-    if collection.count() > 0:
-        print(f"Collection already exists with {collection.count()} records. Skipping creation.")
-        return collection
-    
+    # -----------------------------------------------------
+    # Prepare and validate records
+    # -----------------------------------------------------
 
-    # 6. Extract arrays for bulk insertion
     ids = []
     documents = []
     metadatas = []
 
-    for chunk in chunks:
-        ids.append(chunk["id"])
-        
-        # This is the actual string content2 that gets converted into numerical vector arrays
-        documents.append(chunk["embed_text"])
-        
-        # Flatten lists into simple comma-separated strings so Chroma can index the metadata
-        metadata_entry = {
-            "name": chunk["name"],
-            "type": chunk["type"],
-            "parent_class": chunk["parent_class"] if chunk["parent_class"] else "None",
-            "filepath": chunk["filepath"],
-            "start_line": chunk["start_line"],
-            "end_line": chunk["end_line"]
-        }
-        metadatas.append(metadata_entry)
+    for index, chunk in enumerate(chunks):
 
-    # 7. Bulk update/insert everything into your local database folder
-    print(f"Generating embeddings and indexing data inside local store at: {vector_path}...")
-    collection.upsert(
-        ids=ids,
-        documents=documents,
-        metadatas=metadatas
-    )
-    
-    print(f"Success! Database populated. Total indexed vector records: {collection.count()}")
+        document_id = chunk.get("id")
+        document_text = chunk.get("embed_text")
+
+        if not document_id:
+            raise ValueError(
+                f"Chunk at index {index} has no ID."
+            )
+
+        if not isinstance(document_text, str) or not document_text.strip():
+            raise ValueError(
+                f"Chunk {document_id} has empty or invalid embed_text."
+            )
+
+        ids.append(str(document_id))
+        documents.append(document_text)
+        metadatas.append(_build_metadata(chunk))
+
+    # Avoid duplicate IDs in a single upsert operation.
+    id_counts = Counter(ids)
+
+    duplicates = [
+        document_id
+        for document_id, count in id_counts.items()
+        if count > 1
+    ]
+
+    if duplicates:
+        raise ValueError(
+            f"Duplicate chunk IDs received: {duplicates[:20]}"
+        )
+
+    # -----------------------------------------------------
+    # Upsert in batches
+    # -----------------------------------------------------
+
+    previous_count = collection.count()
+
+    print(f"Existing collection records: {previous_count}")
+    print(f"Records to upsert: {len(ids)}")
+    print(f"Vector store: {vector_path}")
+
+    for start in range(0, len(ids), UPSERT_BATCH_SIZE):
+
+        end = min(start + UPSERT_BATCH_SIZE, len(ids))
+
+        collection.upsert(
+            ids=ids[start:end],
+            documents=documents[start:end],
+            metadatas=metadatas[start:end],
+        )
+
+        print(
+            f"[Embedding] Processed records {start + 1}-{end}"
+        )
+
+    # -----------------------------------------------------
+    # Final summary
+    # -----------------------------------------------------
+
+    final_count = collection.count()
+
+    print("\n========== EMBEDDING SUMMARY ==========")
+    print(f"Records received: {len(ids)}")
+    print(f"Previous records: {previous_count}")
+    print(f"Final collection count: {final_count}")
+    print("[Embedding] Completed successfully.")
 
     return collection
 
 
-def search_query(collection_slug, query_text: str, vector_path: str, top_k: int = 5):
+# ---------------------------------------------------------
+# 4. Standalone vector search
+# ---------------------------------------------------------
+
+def search_query(
+    collection_slug: str,
+    query_text: str,
+    vector_path: str = VECTOR_PATH,
+    top_k: int = 5,
+):
     """
-    TASK REQUIREMENT: Operates directly on the stored vector_store folder path.
-    Does NOT depend on the 'collection' return token from the embedding function.
+    Search an existing persistent ChromaDB collection.
     """
-    # Guard: Ensure the vector directory exists before trying to open it
+
     if not os.path.exists(vector_path):
-        print(f"Search Error: Vector store directory '{vector_path}' does not exist.")
+        print(
+            f"[Search] Vector store does not exist: {vector_path}"
+        )
         return None
 
-    # Connect to the physical storage bins on disk independently
+    if top_k <= 0:
+        raise ValueError("top_k must be greater than zero.")
+
     client = chromadb.PersistentClient(path=vector_path)
-    
+
     try:
         collection = client.get_collection(
             name=collection_slug,
-            embedding_function=GLOBAL_EMBEDDING_ENGINE
+            embedding_function=GLOBAL_EMBEDDING_ENGINE,
         )
-    except Exception as e:
-        print(f"Search Error: Could not find indexed collection on disk. Details: {e}")
+
+    except Exception as error:
+        print(f"[Search] Collection not found: {error}")
         return None
 
-    print(f"[Standalone Search] Querying database directly for: '{query_text}'")
+    collection_count = collection.count()
+
+    if collection_count == 0:
+        print("[Search] Collection is empty.")
+        return None
+
     results = collection.query(
         query_texts=[query_text],
-        n_results=top_k
+        n_results=min(top_k, collection_count),
     )
+
     return results
 
 
+# ---------------------------------------------------------
+# 5. Collection inspection
+# ---------------------------------------------------------
+
 if __name__ == "__main__":
-    BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-    CHUNK_PATH = os.path.join(BASE_DIR, "../../chunks.json")
-    VECTOR_PATH = os.getenv("CHROMA_PATH") or os.path.abspath(os.path.join(BASE_DIR, "../../vector_store"))
 
     client = chromadb.PersistentClient(path=VECTOR_PATH)
-    print(f"collection list: {client.list_collections()}")
 
-
-
-
+    print(f"Vector store: {VECTOR_PATH}")
+    print(f"Collections: {client.list_collections()}")

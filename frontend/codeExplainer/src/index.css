@@ -1,3 +1,160 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Markdown response styling */
+.markdown-content {
+    line-height: 1.75;
+    overflow-wrap: anywhere;
+    color: inherit;
+}
+
+.markdown-content > * + * {
+    margin-top: 0.85rem;
+}
+
+/* Headings */
+.markdown-content h1,
+.markdown-content h2,
+.markdown-content h3,
+.markdown-content h4 {
+    font-weight: 700;
+    color: #f5f5f5;
+    line-height: 1.4;
+}
+
+.markdown-content h1 {
+    font-size: 1.4rem;
+    margin-top: 1.5rem;
+}
+
+.markdown-content h2 {
+    font-size: 1.25rem;
+    margin-top: 1.4rem;
+}
+
+.markdown-content h3 {
+    font-size: 1.1rem;
+    margin-top: 1.2rem;
+}
+
+/* Paragraphs */
+.markdown-content p {
+    margin: 0.75rem 0;
+}
+
+/* Bold and italic */
+.markdown-content strong {
+    color: #f5f5f5;
+    font-weight: 700;
+}
+
+.markdown-content em {
+    font-style: italic;
+}
+
+/* Lists */
+.markdown-content ul,
+.markdown-content ol {
+    padding-left: 1.5rem;
+    margin: 0.75rem 0;
+}
+
+.markdown-content ul {
+    list-style-type: disc;
+}
+
+.markdown-content ol {
+    list-style-type: decimal;
+}
+
+.markdown-content li {
+    margin: 0.35rem 0;
+    padding-left: 0.2rem;
+}
+
+.markdown-content li > p {
+    margin: 0.25rem 0;
+}
+
+/* Blockquotes */
+.markdown-content blockquote {
+    border-left: 3px solid #525252;
+    padding: 0.5rem 1rem;
+    margin: 1rem 0;
+    color: #a3a3a3;
+    background: rgba(255, 255, 255, 0.03);
+    border-radius: 0 6px 6px 0;
+}
+
+/* Inline code */
+.markdown-content :not(pre) > code {
+    background: #262626;
+    color: #d4d4d4;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-family: monospace;
+    font-size: 0.9em;
+}
+
+/* Code blocks */
+.markdown-content pre {
+    background: #171717;
+    border: 1px solid #333;
+    border-radius: 8px;
+    padding: 1rem;
+    margin: 1rem 0;
+    overflow-x: auto;
+    max-width: 100%;
+}
+
+.markdown-content pre code {
+    color: #e5e5e5;
+    font-family: monospace;
+    font-size: 0.85rem;
+    line-height: 1.6;
+}
+
+/* Tables */
+.markdown-content table {
+    display: block;
+    width: 100%;
+    overflow-x: auto;
+    border-collapse: collapse;
+    margin: 1rem 0;
+}
+
+.markdown-content th,
+.markdown-content td {
+    border: 1px solid #404040;
+    padding: 0.65rem 0.85rem;
+    text-align: left;
+}
+
+.markdown-content th {
+    background: #262626;
+    color: #f5f5f5;
+    font-weight: 600;
+}
+
+.markdown-content tr:nth-child(even) {
+    background: rgba(255, 255, 255, 0.025);
+}
+
+/* Links */
+.markdown-content a {
+    color: #60a5fa;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.markdown-content a:hover {
+    color: #93c5fd;
+}
+
+/* Horizontal rule */
+.markdown-content hr {
+    border: 0;
+    border-top: 1px solid #404040;
+    margin: 1.5rem 0;
+}

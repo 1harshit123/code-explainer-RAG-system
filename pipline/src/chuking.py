@@ -3,6 +3,15 @@ import tree_sitter_python
 import json
 import os
 from pathlib import Path
+from collections import Counter
+
+from pipline.src.parsers.language_registry import (
+    get_language_from_file,
+)
+
+from pipline.src.parsers.generic_parser import (
+    extract_language_chunks,
+)
 
 
 # ── 1. Parser setup ──────────────────────────────────────────────────────────
@@ -170,39 +179,168 @@ def _get_decorators(node, src_bytes: bytes) -> list[str]:
     return decorators
 
 
-# ── 5. Repo walker ───────────────────────────────────────────────────────────
+# ---------------------------------------------------------
+# 5. Multi-language Repository Walker
+# ---------------------------------------------------------
+
+IGNORED_DIRECTORIES = {
+    ".git",
+    ".venv",
+    "venv",
+    "env",
+    "__pycache__",
+    "node_modules",
+    "migrations",
+    "build",
+    "dist",
+    "target",
+    "coverage",
+    ".next",
+    ".nuxt",
+    ".cache",
+    ".pytest_cache",
+    ".mypy_cache",
+    ".ruff_cache",
+    "vendor",
+}
+
+MAX_SOURCE_FILE_SIZE = 1_000_000  # 1 MB
+MAX_SOURCE_FILES = 10_000
+
 
 def process_repo(repo_path: str) -> list[dict]:
-    """Walk every .py file in the repo and return all chunks."""
+    """
+    Discover and process supported source files across a repository.
+
+    Supports all languages registered in language_registry.py.
+
+    Returns a unified list of code chunks.
+    """
+
+    repo_root = Path(repo_path).resolve()
+
+    if not repo_root.exists() or not repo_root.is_dir():
+        raise ValueError(f"Invalid repository path: {repo_path}")
+
     all_chunks = []
-    repo_root = Path(repo_path)
 
-    for py_file in repo_root.rglob("*.py"):
-        # skip venv / test / migration folders
-        parts = py_file.parts
-        if any(p in parts for p in ("venv", ".venv", "env", "node_modules", "migrations", "__pycache__")):
-            continue
+    processed_files = 0
+    skipped_files = 0
 
-        try:
-            source = py_file.read_text(encoding="utf-8", errors="ignore")
-            rel_path = str(py_file.relative_to(repo_root))
-            chunks = extract_chunks(source, rel_path)
-            all_chunks.extend(chunks)
-        except Exception as e:
-            print(f"  Skipped {py_file}: {e}")
+    # Walk the repository.
+    for current_dir, directories, filenames in os.walk(repo_root):
 
-    chunk_ids = [chunk["id"] for chunk in all_chunks]
+        # Prevent traversal into unnecessary directories.
+        directories[:] = sorted(
+            directory
+            for directory in directories
+            if directory not in IGNORED_DIRECTORIES
+        )
+
+        for filename in sorted(filenames):
+
+            file_path = Path(current_dir) / filename
+
+            # Do not follow symbolic links.
+            if file_path.is_symlink():
+                skipped_files += 1
+                continue
+
+            # Detect programming language from extension.
+            language = get_language_from_file(file_path)
+
+            # Ignore unsupported extensions.
+            if language is None:
+                continue
+
+            # Ignore generated/minified JavaScript.
+            if filename.endswith((".min.js", ".bundle.js")):
+                skipped_files += 1
+                continue
+
+            try:
+                file_size = file_path.stat().st_size
+
+                # Ignore empty or excessively large files.
+                if file_size == 0 or file_size > MAX_SOURCE_FILE_SIZE:
+                    skipped_files += 1
+                    continue
+
+                source = file_path.read_text(
+                    encoding="utf-8",
+                    errors="ignore",
+                )
+
+                relative_path = file_path.relative_to(
+                    repo_root
+                ).as_posix()
+
+                # Extract symbols through the generic parser.
+                chunks = extract_language_chunks(
+                    source_code=source,
+                    filepath=relative_path,
+                    language=language,
+                )
+
+                all_chunks.extend(chunks)
+
+                processed_files += 1
+
+                print(
+                    f"[Indexed] {relative_path} "
+                    f"({language}) -> {len(chunks)} symbols"
+                )
+
+                if processed_files >= MAX_SOURCE_FILES:
+                    raise RuntimeError(
+                        f"Repository exceeds the maximum "
+                        f"supported source file count of "
+                        f"{MAX_SOURCE_FILES}"
+                    )
+
+            except RuntimeError:
+                raise
+
+            except Exception as error:
+                skipped_files += 1
+
+                print(
+                    f"[Skipped] {relative_path}: {error}"
+                )
+
+    # Check for duplicate chunk IDs.
+    chunk_counts = Counter(
+        chunk["id"] for chunk in all_chunks
+    )
 
     duplicates = [
         chunk_id
-        for chunk_id in set(chunk_ids)
-        if chunk_ids.count(chunk_id) > 1
+        for chunk_id, count in chunk_counts.items()
+        if count > 1
     ]
 
     if duplicates:
-        raise ValueError(f"Duplicate chunk IDs detected: {duplicates}")
+        raise ValueError(
+            f"Duplicate chunk IDs detected: {duplicates[:20]}"
+        )
 
-    print(f"Successfully extracted {len(all_chunks)} unique chunks.")
+    # Display language distribution.
+    language_distribution = Counter(
+        chunk["language"] for chunk in all_chunks
+    )
+
+    print("\n========== REPOSITORY PROCESSING SUMMARY ==========")
+
+    print(f"Processed files: {processed_files}")
+    print(f"Skipped files: {skipped_files}")
+    print(f"Total extracted chunks: {len(all_chunks)}")
+
+    print("\nLanguage distribution:")
+
+    for language, count in sorted(language_distribution.items()):
+        print(f"{language}: {count} chunks")
+
+    print("\nRepository indexing preparation completed.")
 
     return all_chunks
 
