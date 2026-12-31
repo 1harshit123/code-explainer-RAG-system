@@ -302,7 +302,7 @@ export default function Chatbox({ sessionId, onBackToIndexer }) {
                             value={input}
                             onChange={(e) => setInput(e.target.value)}
                             disabled={isStreaming || isLoadingHistory}
-                            placeholder={isStreaming ? "Awaiting model token sequence packet resolution..." : "Ask questions about structural logic, references, or code vectors..."}
+                            placeholder={isStreaming ? "Analyzing your question and generating an answer..." : "Ask anything about this repository's code, functions, or architecture..."}
                             className="w-full bg-transparent px-4 py-2.5 text-sm text-neutral-200 placeholder-neutral-500 focus:outline-none disabled:opacity-40"
                         />
                         <button

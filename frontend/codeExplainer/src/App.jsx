@@ -151,7 +151,7 @@ function App() {
     setViewState("idle");
 
     setStatusMessage(
-      "System ready. Awaiting repository initialization..."
+      "Your workspace is ready. Connect a GitHub repository to get started."
     );
   }
 
@@ -224,10 +224,6 @@ function App() {
       <div className="h-screen bg-neutral-950 text-neutral-100 flex flex-col overflow-hidden font-sans antialiased selection:bg-neutral-800 selection:text-white">
 
         <header className="border-b border-neutral-800/60 bg-neutral-900/40 backdrop-blur-md px-6 py-3 flex items-center justify-between sticky top-0 z-50">
-          <div className="flex items-center space-x-3">
-            <div className="h-2.5 w-2.5 rounded-full bg-emerald-500 animate-pulse" />
-            <span className="text-xs font-mono tracking-wider uppercase text-neutral-400">codeRAG Core Engine v1.0</span>
-          </div>
           <div className="text-xs font-mono text-neutral-400 max-w-md">
             <span className="text-neutral-500">Status:</span> {statusMessage}
           </div>
@@ -253,19 +249,18 @@ function App() {
             <div className="space-y-6">
               <div>
                 <h1 className="text-lg font-semibold tracking-tight text-white">Repository Indexer</h1>
-                <p className="text-xs text-neutral-400 mt-1">Abstract structural components and create semantic embeddings instantly.</p>
+                <p className="text-xs text-neutral-400 mt-1">Extract code structures and generate semantic embeddings for intelligent code search.</p>
               </div>
 
               <div className="border border-neutral-800/80 rounded-lg p-4 bg-neutral-900/20 space-y-3">
                 <span className="text-xs font-mono uppercase text-neutral-500 tracking-wider block">Features and Limitations</span>
-                <div className="flex justify-between text-xs"><span className="text-neutral-400">Query Guidlines</span><span className="font-mono text-neutral-300">Be specific about the function or tool</span></div>
+                <div className="flex justify-between text-xs"><span className="text-neutral-400">Query Guidlines</span><span className="font-mono text-neutral-300">Be More Specific about the query</span></div>
                 <div className="flex justify-between text-xs"><span className="text-neutral-400">Matching criteria</span><span className="font-mono text-neutral-300">Cosine Closeness</span></div>
-                <div className="flex justify-between text-xs"><span className="text-neutral-400">Acceptable languages</span><span className="font-mono text-neutral-300">Python(currently)</span></div>
               </div>
             </div>
 
             <div className="text-[10px] font-mono text-neutral-600 border-t border-neutral-900 pt-4">
-              Authorized session instance via system memory layers.
+              Secure connection established. Your workspace is ready.
             </div>
           </section>
 
@@ -281,7 +276,7 @@ function App() {
               <div className="text-center space-y-2">
                 <h2 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">Analyze Code Architecture</h2>
                 <p className="text-sm text-neutral-400 max-w-md mx-auto">
-                  Paste a Git URL or absolute local file directory path below to mount your semantic RAG agent network.
+                  Enter a GitHub repository URL to start analyzing and exploring its code.
                 </p>
               </div>
 
@@ -309,13 +304,6 @@ function App() {
                   </button>
                 </div>
               </form>
-
-              {/* Quick-select structural recommendations anchor helper */}
-              <div className="flex items-center justify-center space-x-2 text-xs text-neutral-500">
-                <span>Supports AST structure definitions for:</span>
-                <span className="font-mono text-neutral-400 bg-neutral-900 border border-neutral-800 px-1.5 py-0.5 rounded">Python</span>
-                <span className="font-mono text-neutral-400 bg-neutral-900 border border-neutral-800 px-1.5 py-0.5 rounded">TypeScript</span>
-              </div>
             </>)}
             {viewState === "chat" &&(
                 <Chatbox key={sessionID} sessionId={sessionID} onBackToIndexer={handleBackToIndexer}/>
@@ -333,7 +321,7 @@ function App() {
                         Assembling Semantic Index
                       </h3>
                       <p className="text-xs text-neutral-500 font-mono animate-pulse max-w-xs mx-auto">
-                        Cloning repository architecture, parsing AST nodes, and mapping vectors...
+                        Cloning repository, extracting code structures, and building semantic indexes...
                       </p>
                     </div>
                   </div>
